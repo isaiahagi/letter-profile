@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Letter Avatar Maker</title>
+<!-- Roboto gives the classic look. Without internet, a system font is used instead. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --page: #f1f3f6;
+    --card: #ffffff;
+    --text: #1f2328;
+    --muted: #636b76;
+    --field: #f1f3f6;
+    --line: #e3e6eb;
+    --accent: #1f2328;
+    --accent-text: #ffffff;
+    --shadow: 0 1px 2px rgba(20, 28, 40, .05), 0 18px 48px rgba(20, 28, 40, .09);
+    --ease: cubic-bezier(.2, .8, .2, 1);
+    color-scheme: light;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #111317;
+      --card: #1b1e24;
+      --text: #eef0f3;
+      --muted: #9aa2ae;
+      --field: #262a32;
+      --line: #30353e;
+      --accent: #eef0f3;
+      --accent-text: #15171b;
+      --shadow: 0 18px 48px rgba(0, 0, 0, .4);
+      color-scheme: dark;
+    }
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding:
+      max(20px, env(safe-area-inset-top))
+      max(16px, env(safe-area-inset-right))
+      max(20px, env(safe-area-inset-bottom))
+      max(16px, env(safe-area-inset-left));
+    background: var(--page);
+    color: var(--text);
+    font-family: Roboto, "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  main {
+    width: 100%;
+    max-width: 400px;
+    padding: 32px 28px 14px;
+    background: var(--card);
+    border-radius: 32px;
+    box-shadow: var(--shadow);
+    text-align: center;
+  }
+
+  h1 { font-size: 1.35rem; font-weight: 700; letter-spacing: -.01em; }
+  .sub { margin-top: 6px; color: var(--muted); font-size: .92rem; }
+
+  canvas {
+    display: block;
+    width: 200px;
+    height: 200px;
+    margin: 26px auto;
+    border-radius: 50%;
+    filter: drop-shadow(0 10px 18px rgba(20, 28, 40, .18));
+  }
+  canvas.pop { animation: pop .28s var(--ease); }
+  @keyframes pop { 50% { transform: scale(1.045); } }
+
+  .label {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--muted);
+    font-size: .82rem;
+    font-weight: 500;
+    text-align: left;
+  }
+
+  #letters {
+    width: 100%;
+    height: 56px;
+    padding: 0 20px;
+    border: 2px solid transparent;
+    border-radius: 999px;
+    outline: none;
+    background: var(--field);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 1.35rem;
+    font-weight: 500;
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: .12em;
+    transition: border-color .18s, background-color .18s;
+  }
+  #letters::placeholder {
+    color: var(--muted);
+    font-size: 1rem;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: normal;
+  }
+  #letters:focus { border-color: var(--accent); background: var(--card); }
+
+  fieldset { margin-top: 22px; border: 0; }
+  legend.label { margin-bottom: 10px; }
+
+  .swatches {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px 0;
+    justify-items: center;
+  }
+
+  .swatch {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: transform .18s var(--ease);
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    user-select: none;
+  }
+  .swatch input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+    border-radius: 50%;
+  }
+  .swatch span {
+    position: absolute;
+    inset: 4px;
+    border-radius: 50%;
+    background: var(--c);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1);
+    pointer-events: none;
+    transition: inset .18s var(--ease);
+  }
+  /* selected: ring around a slightly smaller dot */
+  .swatch::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 2px solid var(--ring, var(--c));
+    border-radius: 50%;
+    opacity: 0;
+    transform: scale(.8);
+    pointer-events: none;
+    transition: opacity .18s, transform .18s var(--ease);
+  }
+  .swatch.selected::after { opacity: 1; transform: scale(1); }
+  .swatch.selected span { inset: 5px; }
+  .swatch:active { transform: scale(.9); }
+  .swatch:focus-within { outline: 2px solid var(--text); outline-offset: 3px; }
+  .swatch:focus-within:not(:has(:focus-visible)) { outline: none; }
+
+  .swatch.custom {
+    --c: conic-gradient(#ea4335, #fbbc04, #34a853, #12b5cb, #4285f4, #a142f4, #ea4335);
+    --ring: var(--text);
+  }
+  .swatch.custom span {
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font-size: 1.35rem;
+    line-height: 1;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .45);
+  }
+
+  .actions { display: flex; gap: 10px; margin-top: 26px; }
+
+  button {
+    position: relative;
+    height: 54px;
+    border: 0;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 1rem;
+    font-weight: 500;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    user-select: none;
+    transition: transform .18s var(--ease), box-shadow .18s, opacity .18s, filter .18s;
+  }
+  button:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+  button:active:not(:disabled) { transform: scale(.96); }
+
+  #save {
+    flex: 1;
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+  #reset {
+    padding: 0 24px;
+    background: var(--field);
+    color: var(--text);
+  }
+  button:disabled { opacity: .35; cursor: not-allowed; }
+
+  @media (hover: hover) {
+    .swatch:hover { transform: translateY(-2px); }
+    .swatch:active { transform: scale(.9); }
+    button:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 8px 18px rgba(20, 28, 40, .14); }
+    button:active:not(:disabled) { transform: scale(.96); box-shadow: none; }
+  }
+
+  .status { min-height: 1.2em; margin-top: 14px; color: var(--muted); font-size: .85rem; }
+
+  @media (max-width: 360px) {
+    main { padding: 24px 18px 20px; }
+    .swatches { grid-template-columns: repeat(4, 1fr); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<main>
+  <h1>Letter Avatar Maker</h1>
+  <p class="sub">Type your letters, pick a color, save it.</p>
+
+  <canvas id="avatar" width="1024" height="1024" role="img" aria-label="Avatar preview"></canvas>
+
+  <form id="form" autocomplete="off">
+    <label class="label" for="letters">Letters (2 max)</label>
+    <input id="letters" type="text" placeholder="Type 1 or 2 letters"
+           autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done">
+
+    <fieldset>
+      <legend class="label">Background color</legend>
+      <div class="swatches" id="swatches">
+        <label class="swatch custom" title="Pick any color">
+          <input type="color" id="custom" value="#7c4dff" aria-label="Pick any color">
+          <span aria-hidden="true">+</span>
+        </label>
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <button type="button" id="reset">Reset</button>
+      <button type="submit" id="save" disabled>Save image</button>
+    </div>
+  </form>
+
+  <p class="status" id="status" aria-live="polite"></p>
+</main>
+
+<script>
+  const COLORS = [
+    ["Blue", "#1a73e8"],
+    ["Red", "#d93025"],
+    ["Green", "#188038"],
+    ["Yellow", "#f9ab00"],
+    ["Orange", "#e8710a"],
+    ["Pink", "#d81b60"],
+    ["Purple", "#8e24aa"],
+    ["Indigo", "#3f51b5"],
+    ["Teal", "#00897b"],
+    ["Brown", "#795548"],
+    ["Slate", "#546e7a"],
+  ];
+  const FONT = 'Roboto, "Segoe UI", system-ui, -apple-system, Arial, sans-serif';
+
+  const canvas = document.getElementById("avatar");
+  const ctx = canvas.getContext("2d");
+  const form = document.getElementById("form");
+  const input = document.getElementById("letters");
+  const swatches = document.getElementById("swatches");
+  const custom = document.getElementById("custom");
+  const customSwatch = custom.parentElement;
+  const saveButton = document.getElementById("save");
+  const resetButton = document.getElementById("reset");
+  const statusLine = document.getElementById("status");
+
+  let color = COLORS[0][1];
+
+  // Build the preset color circles in front of the custom picker.
+  for (const [name, hex] of COLORS) {
+    const label = document.createElement("label");
+    label.className = "swatch";
+    label.style.setProperty("--c", hex);
+    label.title = name;
+
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    radio.name = "color";
+    radio.value = hex;
+    radio.setAttribute("aria-label", name);
+    radio.addEventListener("change", () => selectColor(hex, label));
+
+    label.append(radio, document.createElement("span"));
+    swatches.insertBefore(label, customSwatch);
+  }
+
+  function selectColor(hex, swatch) {
+    color = hex;
+    for (const el of swatches.children) el.classList.toggle("selected", el === swatch);
+    if (swatch === customSwatch) {
+      for (const radio of swatches.querySelectorAll('input[type="radio"]')) radio.checked = false;
+      customSwatch.style.setProperty("--c", hex);
+      customSwatch.querySelector("span").textContent = "";
+    }
+    statusLine.textContent = "";
+    draw();
+    pop();
+  }
+
+  // Keep letters only, uppercase them, and cap at 2.
+  function cleanLetters(value) {
+    return (value.normalize("NFC").match(/\p{L}\p{M}*/gu) || [])
+      .slice(0, 2)
+      .map(ch => ch.toUpperCase().length === ch.length ? ch.toUpperCase() : ch)
+      .join("");
+  }
+
+  // White text, switching to dark only on very light backgrounds.
+  function textColorFor(hex) {
+    const [r, g, b] = [1, 3, 5].map(i => {
+      const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    return luminance > 0.55 ? "#202124" : "#ffffff";
+  }
+
+  function draw() {
+    const size = canvas.width;
+    const mid = size / 2;
+    const letters = cleanLetters(input.value);
+    const text = letters || "A";
+
+    ctx.clearRect(0, 0, size, size);
+
+    ctx.beginPath();
+    ctx.arc(mid, mid, mid, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+
+    let fontSize = size * ([...text].length > 1 ? 0.42 : 0.52);
+    const setFont = () => ctx.font = `500 ${fontSize}px ${FONT}`;
+    setFont();
+
+    // Shrink wide pairs such as "WW" so they stay inside the circle.
+    const maxWidth = size * 0.74;
+    const width = ctx.measureText(text).width;
+    if (width > maxWidth) {
+      fontSize *= maxWidth / width;
+      setFont();
+    }
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    // Center on capital-letter height so accents and tails don't shift the baseline.
+    const capHeight = ctx.measureText("H").actualBoundingBoxAscent;
+
+    ctx.fillStyle = textColorFor(color);
+    ctx.globalAlpha = letters ? 1 : 0.4; // faded placeholder until you type
+    ctx.fillText(text, mid, mid + capHeight / 2);
+    ctx.globalAlpha = 1;
+
+    saveButton.disabled = !letters;
+    canvas.setAttribute("aria-label", letters ? `Avatar preview: ${letters}` : "Avatar preview, no letters yet");
+  }
+
+  function pop() {
+    canvas.classList.remove("pop");
+    void canvas.offsetWidth; // restart the animation
+    canvas.classList.add("pop");
+  }
+
+  function onType(event) {
+    // Wait until accent / IME input is finished before filtering.
+    if (event.isComposing) return;
+    const cleaned = cleanLetters(input.value);
+    if (input.value !== cleaned) input.value = cleaned;
+    statusLine.textContent = "";
+    draw();
+  }
+  input.addEventListener("input", onType);
+  input.addEventListener("compositionend", onType);
+
+  custom.addEventListener("input", () => selectColor(custom.value, customSwatch));
+  custom.addEventListener("click", () => selectColor(custom.value, customSwatch));
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const letters = cleanLetters(input.value);
+    if (!letters) return;
+
+    draw();
+    canvas.toBlob(blob => {
+      if (!blob) {
+        statusLine.textContent = "Couldn't create the image. Please try again.";
+        return;
+      }
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `avatar-${letters}.png`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+      statusLine.textContent = `Saving avatar-${letters}.png (1024 × 1024)`;
+    }, "image/png");
+  });
+
+  function reset() {
+    input.value = "";
+    custom.value = "#7c4dff";
+    customSwatch.style.removeProperty("--c");
+    customSwatch.querySelector("span").textContent = "+";
+    const first = swatches.firstElementChild;
+    first.querySelector("input").checked = true;
+    selectColor(COLORS[0][1], first);
+  }
+  resetButton.addEventListener("click", () => { reset(); input.focus(); });
+
+  reset();
+  // Redraw once the web font has arrived.
+  document.fonts?.load("500 100px Roboto", input.value || "A").then(draw).catch(() => {});
+  document.fonts?.addEventListener("loadingdone", draw);
+</script>
+</body>
+</html>
